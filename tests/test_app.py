@@ -615,9 +615,8 @@ class UsersAndRolesTests(unittest.TestCase):
         self.assertIn("ADER LINK", html)
         self.assertNotIn("__BASE__", html)
         d = json.load(op.open(self.base + "/api/vitrine"))
-        self.assertTrue(d["plans"])
-        self.assertEqual(set(d["plans"][0]), {"name", "price", "routers", "roaming_routers", "features", "highlight"})
-        self.assertIn("trial_days", d["billing"])
+        self.assertNotIn("plans", d)  # aucun prix public : ils se discutent avec le client
+        self.assertEqual(set(d["billing"]), {"trial_days"})
         self.assertNotIn("secret", json.dumps(d).lower())
 
     def test_users_lock_removed(self):
