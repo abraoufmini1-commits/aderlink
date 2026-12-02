@@ -49,6 +49,22 @@
     setContact(d.contact || {});  // les nouveaux boutons « Choisir » aussi
   }
 
+  // l'administrateur connecté : barre pour partager la page (les visiteurs ne la voient jamais)
+  fetch("/api/me", { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; }).then(function (me) {
+    if (!me || me.role !== "admin") return;
+    var url = location.origin + "/decouvrir";
+    document.getElementById("pageUrl").textContent = url;
+    document.getElementById("shareWa").href = "https://wa.me/?text=" + encodeURIComponent(
+      "Gérez toutes vos Wi-Fi zones MikroTik depuis votre téléphone avec ADER LINK : tickets, ventes, Roaming, alertes. Essai gratuit : " + url);
+    document.getElementById("copyUrl").addEventListener("click", function () {
+      var b = this;
+      (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function () {
+        b.textContent = "Lien copié ✓";
+      }).catch(function () { window.prompt("Copiez ce lien :", url); });
+    });
+    document.getElementById("adminBar").hidden = false;
+  }).catch(function () {});
+
   fetch("/api/vitrine", { credentials: "omit" }).then(function (r) { return r.json(); }).then(render).catch(function () {
     setContact({});
   });
