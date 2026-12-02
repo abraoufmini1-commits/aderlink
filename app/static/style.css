@@ -1484,3 +1484,5 @@ button.add-row { width: 100%; font: inherit; cursor: pointer; background: transp
 .lock-acts svg { width: 16px; height: 16px; }
 main.u-locked > :not(.page-head):not(#uLock) { display: none !important; }
 main.u-locked #addBtn { display: none; }
+
+.login-discover { display: block; margin-top: 14px; text-align: center; font-size: 14px; font-weight: 600; color: var(--blue-600); text-decoration: none; }

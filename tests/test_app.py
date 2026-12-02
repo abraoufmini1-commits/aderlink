@@ -608,6 +608,18 @@ class UsersAndRolesTests(unittest.TestCase):
             op.addheaders.append(("X-Users-Key", r["key"]))
         return op
 
+    def test_public_presentation_page(self):
+        """Page de présentation publique : sans connexion, avec les prix des formules, sans rien de privé."""
+        op = urllib.request.build_opener()
+        html = op.open(self.base + "/decouvrir").read().decode()
+        self.assertIn("ADER LINK", html)
+        self.assertNotIn("__BASE__", html)
+        d = json.load(op.open(self.base + "/api/vitrine"))
+        self.assertTrue(d["plans"])
+        self.assertEqual(set(d["plans"][0]), {"name", "price", "routers", "roaming_routers", "features", "highlight"})
+        self.assertIn("trial_days", d["billing"])
+        self.assertNotIn("secret", json.dumps(d).lower())
+
     def test_users_lock_removed(self):
         """Mot de passe de la partie Utilisateurs retiré : la connexion suffit."""
         jar = CookieJar()

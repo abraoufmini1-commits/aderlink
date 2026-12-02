@@ -904,6 +904,20 @@ def make_handler(app):
                 return self.static("login.html")
             if p == "/api/public":
                 return self.json({"demo": app.demo, "contact": app.config.get("contact") or {}})
+            if p in ("/decouvrir", "/presentation"):  # page de présentation publique (à partager)
+                proto = "https" if (app.config.get("behind_proxy") or self.https()) else "http"
+                host = re.sub(r"[^A-Za-z0-9.\-:\[\]]", "", self.headers.get("Host", ""))[:80]
+                body = static_file(STATIC / "decouvrir.html")[0].replace(b"__BASE__", f"{proto}://{host}".encode())
+                return self.send(200, body, "text/html; charset=utf-8", {"Cache-Control": "no-cache"})
+            if p == "/api/vitrine":  # prix et contact pour la page de présentation : rien de privé
+                out = {"plans": [], "billing": {}, "labels": FEATURE_LABEL(), "contact": app.config.get("contact") or {}}
+                P = app.users.plans if app.users else None
+                if P:
+                    out["plans"] = [{k: pl[k] for k in ("name", "price", "routers", "roaming_routers", "features", "highlight")}
+                                    for pl in P.list()]
+                    b = P.billing()
+                    out["billing"] = {k: b.get(k) for k in ("trial_days", "discounts", "extra_router_price")}
+                return self.json(out)
             if p.startswith("/static/"):
                 return self.static(p[len("/static/"):], versioned="v" in q)
             if p == "/logout":
