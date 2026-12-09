@@ -588,7 +588,7 @@ class UsersAndRolesTests(unittest.TestCase):
         cls.fa = cls.tickets.create_forfait({"zone_id": "a", "name": "1H", "price": 200, "uptime_s": 3600})
         cls.fb = cls.tickets.create_forfait({"zone_id": "b", "name": "1H", "price": 200, "uptime_s": 3600})
         cls.tickets.create_batch({"forfait_id": cls.fa["id"], "count": 5}, created_by="admin")
-        app = App(cls.config, collector, store, demo=True, tickets=cls.tickets, routers=routers, users=cls.users)
+        app = cls.app = App(cls.config, collector, store, demo=True, tickets=cls.tickets, routers=routers, users=cls.users)
         cls.httpd = ThreadingHTTPServer(("127.0.0.1", 0), make_handler(app))
         cls.base = f"http://127.0.0.1:{cls.httpd.server_address[1]}"
         threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
@@ -607,6 +607,32 @@ class UsersAndRolesTests(unittest.TestCase):
                 code, r = self.post(op, "/api/users-lock/create", {"password": "partie-123", "confirm": "partie-123"})
             op.addheaders.append(("X-Users-Key", r["key"]))
         return op
+
+    def test_hide_validity_on_printed_tickets(self):
+        """Routeur réglé « cacher la validité » : le lot à imprimer le dit ; une fois pour SAMBO GOUNA et ADER TECHNOLOGIE Dubaï."""
+        from app.routers import Routers
+        cfg = {"zones": [{"id": "s", "name": "SAMBO GOUNA", "router": {}}, {"id": "d", "name": "ADER TECHNOLOGIE DUBAÏ", "router": {}},
+                         {"id": "o", "name": "ADER TECHNOLOGIE", "router": {}}]}
+        saved = []
+        Routers(cfg, Store(":memory:"), None, save=lambda c: saved.append(1))
+        self.assertEqual([bool(z.get("hide_validity")) for z in cfg["zones"]], [True, True, False])
+        cfg["zones"][0]["hide_validity"] = False  # réglé ensuite à la main : la reprise ne le refait pas
+        Routers(cfg, Store(":memory:"), None, save=lambda c: None)
+        self.assertFalse(cfg["zones"][0]["hide_validity"])
+        # par l'application : la case du routeur arrive dans le lot à imprimer
+        admin = self.login("admin", "admin-secret-1")
+        code, r = self.post(admin, "/api/routers/a/update", {"name": "Zone A", "hide_validity": True})
+        self.assertEqual(code, 200, r)
+        self.assertTrue(r["hide_validity"])
+        code, b = self.post(admin, "/api/batches", {"zone_id": "a", "count": 2, "price": 100, "validity_s": 86400})
+        self.assertTrue(self.get(admin, f"/api/batches/{b['id']}")["hide_validity"])
+        self.post(admin, "/api/routers/a/update", {"name": "Zone A", "hide_validity": False})
+        self.assertFalse(self.get(admin, f"/api/batches/{b['id']}")["hide_validity"])
+        with self.tickets.store.lock:  # ce lot d'essai ne doit pas compter dans les autres tests
+            self.tickets.store.db.execute("DELETE FROM tickets WHERE batch_id = ?", (b["id"],))
+            self.tickets.store.db.execute("DELETE FROM batches WHERE id = ?", (b["id"],))
+            self.tickets.store.db.commit()
+        self.app.forget_pages()
 
     def test_public_presentation_page(self):
         """Page de présentation publique : sans connexion, avec les prix des formules, sans rien de privé."""

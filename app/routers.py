@@ -65,6 +65,27 @@ class Routers:
                 """
             )
             store.db.commit()
+        self._once_hide_validity()
+
+    def _once_hide_validity(self):
+        """Une seule fois (demande du 09/12) : validité cachée sur les tickets de SAMBO GOUNA et ADER TECHNOLOGIE Dubaï.
+        Ensuite la case se règle dans le routeur (Modifier → « Cacher la validité… »)."""
+        done = self.config.setdefault("done_once", [])
+        if "hide_validity_2026_12" in done or self.demo:
+            return
+        import unicodedata
+
+        def norm(t):
+            return "".join(c for c in unicodedata.normalize("NFD", (t or "").lower()) if unicodedata.category(c) != "Mn")
+        hit = []
+        for z in self.zones():
+            n = norm(z.get("name")) + " " + norm(z.get("ssid"))
+            if "sambo gouna" in n or ("ader techno" in n and "duba" in n):
+                z["hide_validity"] = True
+                hit.append(z.get("name"))
+        done.append("hide_validity_2026_12")
+        print(f"[routeurs] validité cachée sur les tickets de : {', '.join(hit) or 'aucun routeur trouvé'}", flush=True)
+        self._persist()
 
     # --- outils ------------------------------------------------------------------
     def zones(self):
@@ -105,6 +126,7 @@ class Routers:
         d["owner"] = z.get("owner")
         d["currency"] = z.get("currency", "FCFA")
         d["winbox"] = z.get("winbox", "")
+        d["hide_validity"] = bool(z.get("hide_validity"))
         d["installed"] = bool(r.get("host"))
         d["auto_host"] = bool(r.get("auto_host"))
         d["has_logo"] = bool(self._q("SELECT 1 FROM zone_logos WHERE zone_id = ?", (z["id"],))[0])  # sans charger l'image
@@ -185,6 +207,8 @@ class Routers:
                 elif not host and not r.get("auto_host"):
                     r.update(host="", auto_host=True)  # on repasse en détection automatique
             r.update(port=port, wan_interface=wan)
+            if "hide_validity" in data:  # tickets imprimés sans la mention de validité (elle marche toujours)
+                z["hide_validity"] = bool(data.get("hide_validity"))
             if "winbox" in data:
                 wb = _clean(data.get("winbox"), 80).replace(" ", "")
                 if wb and not re.fullmatch(r"[A-Za-z0-9.\-:\[\]]+", wb):

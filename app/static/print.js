@@ -49,7 +49,9 @@
 
   // Petit ticket : l'en-tête (nom du Wi-Fi, prix) — sans « ADER LINK », le code, puis données et validité
   function small(code, b) {
-    var line = [+b.data_mb ? data(b.data_mb) : "", b.validity_s ? "Validité " + longDur(b.validity_s) : "Sans limite de validité"].filter(Boolean).join(" • ");
+    // routeur réglé « cacher la validité » : seulement les données (s'il y en a)
+    var line = [+b.data_mb ? data(b.data_mb) : "",
+                b.hide_validity ? "" : b.validity_s ? "Validité " + longDur(b.validity_s) : "Sans limite de validité"].filter(Boolean).join(" • ");
     return '<div class="tk c-' + esc(b.color || "bleu") + '">' +
       '<div class="tk-band"><img class="tk-mark" src="/static/logo-blue.svg" alt="">' +
       '<div class="tk-brand">' +
@@ -69,7 +71,7 @@
       '<div class="code' + (code.length > 8 ? " long" : "") + '">' + esc(spaced(code)) + "</div></div>" +
       '<div class="specs">' +
       (+b.data_mb ? '<div class="spec"><div class="spec-l">Données</div><div class="spec-v">' + data(b.data_mb) + "</div></div>" : "") +
-      '<div class="spec"><div class="spec-l">Validité</div><div class="spec-v">' + (b.validity_s ? longDur(b.validity_s) : "Illimitée") + "</div></div>" +
+      (b.hide_validity ? "" : '<div class="spec"><div class="spec-l">Validité</div><div class="spec-v">' + (b.validity_s ? longDur(b.validity_s) : "Illimitée") + "</div></div>") +
       "</div>" +
       "</div></div>";
   }

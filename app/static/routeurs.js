@@ -175,6 +175,8 @@
       "<span><strong id='logoTxt'>" + (r && r.has_logo ? "Changer l'image" : "Choisir une image") + "</strong><small>PNG, JPG, GIF, SVG — recadrage carré</small></span></label>" +
       (r && r.has_logo ? "<button type='button' class='link link-muted' id='logoDel'>Retirer le logo</button>" : "") + "</div>" +
       "<div class='f'><label for='rCur'>" + ic("coins") + " Devise</label><input id='rCur' value='" + esc(v.currency || "FCFA") + "' maxlength='8' placeholder='FCFA'></div>" +
+      "<label class='check-opt'><input type='checkbox' id='rHideVal'" + (r && r.hide_validity ? " checked" : "") + ">" +
+      "<span>Cacher la validité sur les tickets imprimés<br><small class='muted'>Le ticket s'arrête toujours à la fin de sa validité : elle n'est simplement pas écrite.</small></span></label>" +
       "<label class='more-toggle'><input type='checkbox' id='rMore'> <span>Plus de paramètres</span></label>" +
       "<div class='form-grid form-grid-2' id='rMoreBox' hidden>" +
       f("rSsid", "Nom du Wi-Fi imprimé sur les cartes", r ? v.ssid : "", "maxlength='32' placeholder='Par défaut : le nom du réseau'") +
@@ -206,7 +208,8 @@
       if (!$("rName").value.trim()) { msg("err", "Donnez un nom au réseau"); $("rName").focus(); return; }
       var data = { name: $("rName").value, code_length: +$("rLen").value, currency: $("rCur").value,
         ssid: $("rSsid").value, location: $("rLoc").value, host: $("rHost").value,
-        port: +$("rPort").value || 8728, wan_interface: $("rWan").value, winbox: $("rWinbox").value };
+        port: +$("rPort").value || 8728, wan_interface: $("rWan").value, winbox: $("rWinbox").value,
+        hide_validity: $("rHideVal").checked };
       var btn = $("rSave"); btn.disabled = true;
       api(r ? "/api/routers/" + encodeURIComponent(r.id) + "/update" : "/api/routers", data).then(function (res) {
         var id = r ? r.id : res.id;

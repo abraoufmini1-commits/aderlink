@@ -1038,7 +1038,11 @@ def make_handler(app):
             if app.tickets and len(parts) == 4 and parts[2] == "batches" and parts[3].isdigit():
                 b = app.tickets.get_batch(int(parts[3]))
                 self.need(app.batch_visible(b, who), "Lot introuvable")
-                return dict(b, demo=app.demo)
+                try:
+                    hide = bool(app.routers.zone(b["zone_id"]).get("hide_validity"))
+                except Exception:
+                    hide = False
+                return dict(b, demo=app.demo, hide_validity=hide)
             if app.tickets and p == "/api/sales":
                 try:
                     days = max(1, min(365, int(q.get("days", ["30"])[0])))
