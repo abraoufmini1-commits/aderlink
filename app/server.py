@@ -110,12 +110,14 @@ class Forbidden(Exception):
 
 def waits_router(path, method):
     """Actions qui attendent la réponse d'un routeur par internet : leur lenteur est normale."""
-    return method == "POST" or path.endswith(("/check", "/test")) or path.startswith("/install/")
+    return method == "POST" or path.endswith(("/check", "/test", "/old-profiles")) or path.startswith("/install/")
 
 
 def slow_label(path, method):
     """Nom clair d'une page lente, pour « État du serveur »."""
     parts = path.split("/")
+    if path.endswith("/old-profiles") and method != "POST":
+        return "Lecture des anciens tickets (sur le routeur)"
     if method == "POST":
         if path == "/api/batches":
             return "Création d'un lot de tickets (envoi au routeur)"

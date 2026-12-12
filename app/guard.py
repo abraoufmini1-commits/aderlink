@@ -298,9 +298,8 @@ class Guard:
 
     def check_events(self, now=None):
         now = now or int(time.time())
-        with self.store.lock:
-            rows = self.store.db.execute("SELECT ts, zone_id, kind, message FROM events WHERE ts > ? ORDER BY ts",
-                                         (self.last_event,)).fetchall()
+        # lecture à part : sans prendre la base de l'application
+        rows = self.store.read("SELECT ts, zone_id, kind, message FROM events WHERE ts > ? ORDER BY ts", (self.last_event,))
         for ts, zid, kind, msg in rows:
             self.last_event = max(self.last_event, ts)
             if kind == "offline" and "Ticket" not in (msg or ""):
