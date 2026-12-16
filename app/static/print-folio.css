@@ -1,0 +1,11 @@
+/* Papier 21 × 33 cm (« Folio », F4) : la page est remplie, toujours 100 tickets par page (tickets un peu plus grands) */
+@page { size: 210mm 330mm; margin: 0; }
+.paper-folio .sheet { height: 330mm; }
+.paper-folio .sheet:not(.sheet-bw) { padding-top: 30mm; }          /* autres formats : centrés sur la feuille longue */
+.paper-folio .grid-bw { grid-auto-rows: 15.95mm; }
+.paper-folio .bw { height: 15.95mm; }
+.paper-folio .bw .tk-band { height: 5mm; }
+.paper-folio .bw .tk-code.tk-code-bw { margin-top: 0.7mm; font-size: 4.1mm; line-height: 5mm; }
+.paper-folio .bw .tk-code.tk-code-bw.long { font-size: 3.4mm; }
+.paper-folio .bw .tk-line { margin-top: 0.5mm; font-size: 2.3mm; }
+@media print { .paper-folio .sheet { height: 329.5mm; } }

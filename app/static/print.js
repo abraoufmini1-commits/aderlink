@@ -6,6 +6,12 @@
   var FORMATS = { nb100: 100, mini: 70, petits: 33, cartes: 10 };
   var format = "nb100";
   try { format = localStorage.getItem("aderlink-print-format3") || "nb100"; } catch (e) { /* ignoré */ }
+  var paper = "a4";
+  try { paper = localStorage.getItem("aderlink-print-paper") || "a4"; } catch (e) { /* ignoré */ }
+  function applyPaper() {  // la page est faite à la taille de la feuille choisie : toujours remplie
+    document.getElementById("paperFolio").disabled = paper !== "folio";
+    document.body.classList.toggle("paper-folio", paper === "folio");
+  }
   if (!FORMATS[format]) format = "nb100";
   var batch = null;
   var WIFI = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a14.5 14.5 0 0 1 20 0"/><path d="M12 19.5h.01"/></svg>';
@@ -82,7 +88,7 @@
       .map(function (t) { return t.code; });
     var PER_PAGE = FORMATS[format];
     $("sub").textContent = nf.format(codes.length) + (format !== "cartes" ? " ticket" : " carte") + (codes.length > 1 ? "s" : "") + " · " +
-      Math.max(1, Math.ceil(codes.length / PER_PAGE)) + " page" + (codes.length > PER_PAGE ? "s" : "") + " A4 · " +
+      Math.max(1, Math.ceil(codes.length / PER_PAGE)) + " page" + (codes.length > PER_PAGE ? "s" : "") + (paper === "folio" ? " 21 × 33" : " A4") + " · " +
       nf.format(batch.price) + " " + (batch.currency === "FCFA" ? "F CFA" : (batch.currency || "F CFA")) + " l'unité";
     if (!codes.length) {
       $("sheets").innerHTML = '<div class="empty-msg">Aucune carte à imprimer : tous les tickets de ce lot ont été utilisés ou supprimés.</div>';
@@ -113,6 +119,14 @@
       render();
     });
   $("onlyNew").addEventListener("change", function () { if (batch) render(); });
+  $("paper").value = paper;
+  applyPaper();
+  $("paper").addEventListener("change", function () {
+    paper = this.value;
+    try { localStorage.setItem("aderlink-print-paper", paper); } catch (e) { /* ignoré */ }
+    applyPaper();
+    if (batch) render();
+  });
   $("format").value = format;
   $("format").addEventListener("change", function () {
     format = this.value;

@@ -47,7 +47,7 @@
   function load(from, to) {
     var z = $("zoneSel").value;
     var q = (from ? "?from=" + from + "&to=" + to : "?") + (z ? "&zone=" + encodeURIComponent(z) : "");
-    return api("/api/report" + q).then(function (d) {
+    return AL.swr("/api/report" + q, api, function () { load(from, to); }).then(function (d) {
       R = d;
       $("demoBanner").hidden = !d.demo;
       $("dFrom").value = d.from; $("dTo").value = d.to;

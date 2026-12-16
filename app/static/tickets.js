@@ -192,7 +192,7 @@
   function loadForfaits() {
     $("ctxRouter").textContent = zoneObj().name || "";
     $("ctxRouter2").textContent = zoneObj().name || "";
-    return api("/api/zones/" + encodeURIComponent(S.zone) + "/forfaits").then(function (d) {
+    return AL.swr("/api/zones/" + encodeURIComponent(S.zone) + "/forfaits", api, loadForfaits).then(function (d) {
       S.forfaits = d.forfaits;
       if (S.forfait) S.forfait = S.forfaits.find(function (f) { return f.id === S.forfait.id; }) || null;
       renderForfaits();

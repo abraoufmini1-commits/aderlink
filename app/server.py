@@ -358,7 +358,7 @@ class App:
     def forget_pages(self):
         """Après une modification (lot créé, ticket supprimé…) : les pages Lots, ventes et Roaming sont recalculées."""
         with self._cache_lock:
-            for k in [k for k in self._cache if isinstance(k, tuple) and k and k[0] in ("lots", "lots_sum", "sales", "roam", "users")]:
+            for k in [k for k in self._cache if isinstance(k, tuple) and k and k[0] in ("lots", "lots_sum", "sales", "roam", "users", "report")]:
                 self._cache.pop(k, None)
 
     def _refresh_cache(self, key, fn):
@@ -487,7 +487,7 @@ class App:
         # même rapport demandé plusieurs fois (impression, Excel, autre onglet) : gardé 60 s
         rep = dict(self._cached(("report", d1, d2, tuple(zone_ids or ()), mine),
                                 lambda: self.tickets.report(d1 * 86400 - off, (d2 + 1) * 86400 - off, off, zone_ids, mine, names),
-                                ttl=60))
+                                ttl=60, warm=True))  # tenu prêt tant que quelqu'un regarde les rapports
         rep.update({"from": str(dt.date(1970, 1, 1) + dt.timedelta(days=d1)),
                     "to": str(dt.date(1970, 1, 1) + dt.timedelta(days=d2)),
                     "today": str(dt.date(1970, 1, 1) + dt.timedelta(days=today)),

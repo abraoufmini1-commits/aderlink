@@ -24,14 +24,20 @@
         <option value="petits">Tickets moyens (33 par page)</option>
         <option value="cartes">Grandes cartes (10 par page)</option>
       </select></label>
+    <label class="tb-format">Papier
+      <select id="paper">
+        <option value="a4">A4 (21 × 29,7 cm)</option>
+        <option value="folio">21 × 33 cm (Folio)</option>
+      </select></label>
     <label class="tb-check"><input type="checkbox" id="onlyNew" checked> Seulement les tickets non utilisés</label>
     <a class="tb-btn tb-btn-ghost" id="cancelBtn" href="/lots">Annuler</a>
     <a class="tb-btn tb-btn-blue" id="newBtn" href="/tickets">+ Nouveau lot</a>
     <button class="tb-btn" id="printBtn" type="button">Imprimer</button>
   </div>
-  <p class="tb-hint">Pour que rien ne se décale, dans la fenêtre d'impression : papier <strong>A4</strong>, marges <strong>Aucune</strong>, échelle <strong>100 %</strong> (ou « Taille réelle »), et décochez <strong>« Ajuster à la page »</strong>. Découpez le long des traits.</p>
+  <p class="tb-hint">Pour que rien ne se décale, dans la fenêtre d'impression : le <strong>même papier</strong> que ci-dessus, marges <strong>Aucune</strong>, échelle <strong>100 %</strong> (ou « Taille réelle »), et décochez <strong>« Ajuster à la page »</strong>. Découpez le long des traits.</p>
 </div>
 <div id="sheets"></div>
+<link rel="stylesheet" href="/static/print-folio.css" id="paperFolio" disabled>
 <script src="/static/print.js"></script>
 </body>
 </html>
