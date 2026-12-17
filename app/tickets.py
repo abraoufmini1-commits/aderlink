@@ -617,19 +617,25 @@ class Tickets:
             removed = unused
         else:
             zone = self.zone(b["zone_id"])
+            want = set(unused)
             try:
-                with open_router(zone) as api:
-                    users = api.query("/ip/hotspot/user/print", f"?comment={comment_for(batch_id)}")
-                    for u in users:
-                        name = u.get("name")
-                        if name not in unused:
-                            continue
+                with router_session(zone) as api:
+                    # tous les tickets du routeur (pas seulement ceux qui ont le commentaire du lot :
+                    # un commentaire changé ailleurs, ou l'ancien système, ne doit pas bloquer la suppression)
+                    on_router = {u.get("name"): u for u in api.query("/ip/hotspot/user/print", "=.proplist=.id,name,uptime")
+                                 if u.get("name") in want}
+                    drop = []
+                    for name, u in on_router.items():
                         if u.get("uptime") not in (None, "", "0s"):
                             # utilisé entre deux relevés : on le garde
                             self._mark_used(b["zone_id"], name)
                             continue
-                        api.query("/ip/hotspot/user/remove", f"=.id={u['.id']}")
-                        removed.append(name)
+                        drop.append(name)
+                    # envoyés d'un coup (1000 suppressions en quelques secondes, au lieu d'une à une)
+                    errs = api.pipeline([["/ip/hotspot/user/remove", f"=.id={on_router[n]['.id']}"] for n in drop])
+                    removed = [n for n, err in zip(drop, errs) if not err or "no such item" in str(err)]
+                    # absents du routeur (déjà effacés là-bas, routeur remis à zéro…) : rien à effacer, on les retire aussi
+                    removed += [n for n in unused if n not in on_router]
             except RouterOSError as e:
                 raise TicketError(str(e)) from e
         with self.store.lock:

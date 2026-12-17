@@ -404,6 +404,17 @@ class TicketTests(unittest.TestCase):
         self.assertIsNone(self.t.get_batch(res["id"]))
         self.assertNotIn(res["id"], [b["id"] for b in self.t.list_batches()])
 
+    def test_remove_unused_when_tickets_gone_from_router(self):
+        """Tickets déjà effacés du routeur (ou commentaire changé ailleurs) : le lot disparaît quand même."""
+        res = self.t.create_batch({"zone_id": "z1", "count": 4, "price": 100})
+        codes = [x["code"] for x in self.t.get_batch(res["id"])["tickets"]]
+        del self.router.users[codes[0]]                       # effacé à la main sur le routeur
+        self.router.users[codes[1]]["comment"] = "autre chose"  # commentaire changé par un autre système
+        out = self.t.remove_unused(res["id"])
+        self.assertEqual((out["removed"], out["deleted"]), (4, True))
+        self.assertIsNone(self.t.get_batch(res["id"]))
+        self.assertFalse(any(c in self.router.users for c in codes))
+
     def test_ticket_status(self):
         res = self.t.create_batch({"zone_id": "z1", "count": 2, "price": 200, "data_mb": 100, "uptime_s": 3600,
                                    "validity_s": 86400})

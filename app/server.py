@@ -358,16 +358,19 @@ class App:
     def forget_pages(self):
         """Après une modification (lot créé, ticket supprimé…) : les pages Lots, ventes et Roaming sont recalculées."""
         with self._cache_lock:
+            self._cache_gen = getattr(self, "_cache_gen", 0) + 1  # un calcul commencé avant ne sera pas gardé
             for k in [k for k in self._cache if isinstance(k, tuple) and k and k[0] in ("lots", "lots_sum", "sales", "roam", "users", "report")]:
                 self._cache.pop(k, None)
 
     def _refresh_cache(self, key, fn):
+        gen = getattr(self, "_cache_gen", 0)
         try:
             val = fn()
             with self._cache_lock:
                 if len(self._cache) > 200:
                     self._cache.clear()
-                self._cache[key] = (time.time(), val)
+                if gen == getattr(self, "_cache_gen", 0):  # rien n'a été modifié pendant le calcul
+                    self._cache[key] = (time.time(), val)
             return val
         finally:
             with self._cache_lock:
