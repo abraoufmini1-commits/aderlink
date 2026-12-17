@@ -168,6 +168,9 @@
     var body = "<form id='rForm' class='nr-form' autocomplete='off' novalidate>" +
       "<div class='f'><label for='rName'>" + ic("wifi") + " Nom du réseau <span class='req'>*</span></label>" +
       "<input id='rName' value='" + esc(v.name) + "' maxlength='40' placeholder='Ex : MON WIFIZONE' required></div>" +
+      // nom imprimé sur les tickets : vide = le nom du réseau (il suit quand on renomme)
+      f("rSsid", "Nom imprimé sur les tickets", r && v.ssid !== v.name ? v.ssid : "", "maxlength='32' placeholder='Vide : le nom du réseau'",
+        "Laissez vide pour imprimer le nom du réseau ci-dessus") +
       "<div class='f'><label for='rLen'># Longueur du code</label><select id='rLen'>" + lens + "</select></div>" +
       "<div class='f'><span class='lbl'>" + ic("image") + " Logo du réseau</span>" +
       "<label class='logo-drop' id='logoDrop'><input type='file' id='rLogo' accept='image/png,image/jpeg,image/gif,image/svg+xml,image/webp' class='sr-only'>" +
