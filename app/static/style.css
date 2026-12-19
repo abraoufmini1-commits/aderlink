@@ -1486,3 +1486,6 @@ main.u-locked > :not(.page-head):not(#uLock) { display: none !important; }
 main.u-locked #addBtn { display: none; }
 
 .login-discover { display: block; margin-top: 14px; text-align: center; font-size: 14px; font-weight: 600; color: var(--blue-600); text-decoration: none; }
+.pending-badge { display: inline-block; margin-left: 6px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+                 background: #fff1e2; color: #a85a00; vertical-align: middle; }
+.pending-text { color: #a85a00; font-weight: 600; }

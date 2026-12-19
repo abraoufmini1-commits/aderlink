@@ -77,6 +77,7 @@
       return "<article class='card lot-card' id='lot-" + b.id + "'>" +
         "<div class='lot-head'><span class='lot-ico' aria-hidden='true'>" + window.AderShell.icon("ticket") + "</span>" +
         "<div class='lot-main'><strong>« " + esc(b.note || b.profile) + " »</strong>" + (b.roaming_id ? " <span class='ro-badge'>ADER Roaming</span>" : "") +
+          (b.pending ? " <span class='pending-badge' title='Créé pendant que le routeur était hors ligne'>⏳ en attente du routeur</span>" : "") +
         "<span class='zone-meta'>Lot n° " + (b.number || b.id) + " · " + esc(b.roaming_id ? b.roaming_name : b.zone_name) + (b.pos_name ? " · " + esc(b.pos_name) : "") + " · " + date(b.created_at) + "</span>" +
         "<span class='zone-meta'><b class='num'>" + nf.format(b.price) + " F</b> l'unité · " + dur(b.uptime_s) + " · " + data(b.data_mb) + "</span></div>" +
         "<div class='lot-pct'><strong class='num'>" + soldPct + " %</strong><span class='zone-meta'>utilisés</span></div></div>" +

@@ -291,6 +291,37 @@ class TicketTests(unittest.TestCase):
         self.store = Store(":memory:")
         self.t = Tickets(self.config, self.store)
 
+    def test_batch_while_router_offline(self):
+        """Routeur hors ligne : refusé d'abord (message reconnu par l'application), puis créé « en attente »
+        et envoyé tout seul au routeur à son retour."""
+        from app.tickets import TicketError, OFFLINE, open_router, _POOL
+        _POOL.clear()
+        zone = self.config["zones"][0]
+        port = zone["router"]["port"]
+        zone["router"]["port"] = 1  # personne n'écoute : routeur injoignable
+        req = {"zone_id": "z1", "count": 4, "price": 100, "data_mb": 500, "profile": "1-heure"}
+        with self.assertRaises(TicketError) as ctx:
+            self.t.create_batch(req)
+        self.assertTrue(str(ctx.exception).startswith(OFFLINE))
+        self.assertEqual(self.t.list_batches(), [])  # rien de créé
+        res = self.t.create_batch(dict(req, queue_if_offline=True))
+        self.assertEqual((res["created"], res["pending"]), (4, True))
+        b = self.t.get_batch(res["id"])
+        self.assertTrue(b["pending"])
+        self.assertEqual(len(self.router.users), 0)
+        # le routeur revient : l'entretien du relevé envoie le lot
+        zone["router"]["port"] = port
+        self.assertTrue(self.t._maintenance_due(zone, int(time.time())))
+        with open_router(zone) as api:
+            self.t._maintain(zone, api, int(time.time()))
+        codes = [x["code"] for x in b["tickets"]]
+        self.assertEqual(sorted(self.router.users), sorted(codes))
+        u = self.router.users[codes[0]]
+        self.assertEqual((u["password"], u["profile"], u["limit-bytes-total"]), (codes[0], "1-heure", str(500 * 1024 * 1024)))
+        self.assertFalse(self.t.get_batch(res["id"])["pending"])
+        self.t._pending_seen = 0
+        self.assertNotIn("z1", self.t._pending_zones(int(time.time())))
+
     def test_duration(self):
         self.assertEqual(self.router_duration(3600), "1h")
         self.assertEqual(self.router_duration(90061), "1d1h1m1s")

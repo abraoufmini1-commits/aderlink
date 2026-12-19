@@ -95,6 +95,9 @@ class TicketError(Exception):
     pass
 
 
+OFFLINE = "Routeur hors ligne"  # début du message : l'application propose alors de créer le lot quand même
+
+
 class Tickets:
     def __init__(self, config, store, demo=False, maintenance=True):
         """maintenance=False : programmes séparés (relevés, Roaming). Le ménage de démarrage n'est fait que
@@ -149,7 +152,9 @@ class Tickets:
                                        ("batches", "roaming_id INTEGER"), ("tickets", "bytes_used INTEGER DEFAULT 0"),
                                        ("tickets", "uptime_used INTEGER DEFAULT 0"),
                                        ("tickets", "purged_at INTEGER"), ("batches", "zone_seq INTEGER"),
-                                       ("forfaits", "reseller TEXT")):  # base créée par une version précédente
+                                       ("forfaits", "reseller TEXT"),
+                                       # lot créé routeur hors ligne : envoyé au routeur à son retour
+                                       ("batches", "pending INTEGER DEFAULT 0"), ("batches", "push_empty INTEGER DEFAULT 0")):
                         try:
                             store.db.execute(f"ALTER TABLE {table} ADD COLUMN {col}")
                         except Exception:
@@ -384,6 +389,7 @@ class Tickets:
         if data_mb:
             args_common.append(f"=limit-bytes-total={data_mb * 1024 * 1024}")
 
+        connected, pending = False, False
         try:
             if self.demo or group:  # Roaming : rien sur les routeurs, ADER LINK vérifie les codes
                 added = [new_code() for _ in range(count)]
@@ -391,6 +397,7 @@ class Tickets:
                 t_conn = time.time()
                 sess = router_session(zone)
                 with sess as api:
+                    connected = True
                     t_conn = time.time() - t_conn
                     t_send = time.time()
                     # tout est envoyé d'un coup (rapide même par le tunnel), puis on refait les rares doublons
@@ -415,20 +422,69 @@ class Tickets:
                     (f" ({t_send / max(1, len(added)) * 1000:.0f} ms par ticket)" if added else "")
         except RouterOSError as e:
             error = str(e)
+            if not connected and not added:  # le routeur ne répond pas du tout
+                if data.get("queue_if_offline"):
+                    # créé maintenant, envoyé au routeur dès son retour (voir push_pending)
+                    added, pending, error = [new_code() for _ in range(count)], True, None
+                else:
+                    self._q("DELETE FROM batches WHERE id = ?", (batch_id,), commit=True)
+                    raise TicketError(f"{OFFLINE} : {zone.get('name', '')} ne répond pas ({error})")
 
         with self.store.lock:
             self.store.db.executemany(
                 "INSERT INTO tickets (code, zone_id, batch_id) VALUES (?,?,?)",
                 [(c, zone["id"], batch_id) for c in added])
             self.store.db.execute("UPDATE batches SET count = ? WHERE id = ?", (len(added), batch_id))
+            if pending:
+                self.store.db.execute("UPDATE batches SET pending = 1, push_empty = ? WHERE id = ?",
+                                      (0 if same_password else 1, batch_id))
             self.store.db.commit()
+        if pending:
+            self._pending_seen = 0  # à vérifier au prochain relevé
 
         if error and not added:
             self._q("DELETE FROM batches WHERE id = ?", (batch_id,), commit=True)
             raise TicketError(f"Le routeur a refusé : {error}")
         num = self._q("SELECT zone_seq FROM batches WHERE id = ?", (batch_id,))[0]
         return {"id": batch_id, "number": (num[0][0] if num and num[0][0] else batch_id), "created": len(added), "requested": count, "error": error,
-                "roaming": bool(group)}
+                "roaming": bool(group), "pending": pending}
+
+    # --- lots créés routeur hors ligne ------------------------------------------------
+    def _pending_zones(self, now):
+        """Routeurs qui ont des lots en attente d'envoi (relu dans la base au plus toutes les 30 s)."""
+        if now - getattr(self, "_pending_seen", 0) > 30:
+            try:
+                rows = self.store.read("SELECT DISTINCT zone_id FROM batches WHERE pending = 1")
+                self._pending_set = {r[0] for r in rows}
+            except Exception:  # colonne pas encore là (base d'une version précédente)
+                self._pending_set = set()
+            self._pending_seen = now
+        return getattr(self, "_pending_set", set())
+
+    def push_pending(self, zone, api, now=None):
+        """Le routeur est revenu : ses lots créés pendant qu'il était hors ligne lui sont envoyés."""
+        now = now or int(time.time())
+        zid = zone["id"]
+        rows = self.store.read("SELECT id, profile, uptime_s, data_mb, push_empty, zone_seq FROM batches "
+                               "WHERE zone_id = ? AND pending = 1 ORDER BY id", (zid,))
+        for bid, profile, uptime_s, data_mb, empty, seq in rows:
+            codes = [r[0] for r in self.store.read(
+                "SELECT code FROM tickets WHERE batch_id = ? AND removed = 0 AND first_used IS NULL", (bid,))]
+            args = [f"=profile={profile}", f"=comment={comment_for(bid)}"]
+            if uptime_s:
+                args.append(f"=limit-uptime={router_duration(uptime_s)}")
+            if data_mb:
+                args.append(f"=limit-bytes-total={data_mb * 1024 * 1024}")
+            res = api.pipeline([("/ip/hotspot/user/add", f"=name={c}", f"=password={'' if empty else c}", *args)
+                                for c in codes]) if codes else []
+            bad = [err for err in res if err and "already" not in err.lower()]
+            if bad:
+                self.store.add_event(now, zid, "offline",
+                                     f"Lot n° {seq or bid} : envoi au routeur incomplet ({len(bad)} tickets) : {bad[0]}")
+                continue  # on réessaiera au prochain relevé
+            self._q("UPDATE batches SET pending = 0 WHERE id = ?", (bid,), commit=True)
+            self.store.add_event(now, zid, "info", f"Lot n° {seq or bid} envoyé au routeur ({len(codes)} tickets)")
+        self._pending_seen = 0
 
     # --- lecture ------------------------------------------------------------------
     def _batch_dict(self, row, stats=None, names=None):
@@ -457,6 +513,7 @@ class Tickets:
             "roaming_id": rid,
             "roaming_name": ((n["roam"].get(rid) if "roam" in n else self._roaming_name(rid)) or "ADER Roaming") if rid else None,
             "number": (row[15] if len(row) > 15 and row[15] else bid),  # numéro du lot sur ce routeur
+            "pending": bool(row[16]) if len(row) > 16 else False,  # créé routeur hors ligne, pas encore envoyé
         }
 
     def _roaming_name(self, gid):
@@ -613,7 +670,7 @@ class Tickets:
         if not unused:
             return {"removed": 0}
         removed = []
-        if self.demo or b.get("roaming_id"):
+        if self.demo or b.get("roaming_id") or b.get("pending"):
             removed = unused
         else:
             zone = self.zone(b["zone_id"])
@@ -729,6 +786,8 @@ class Tickets:
 
     def _maintenance_due(self, zone, now):
         zid = zone["id"]
+        if not self.demo and zid in self._pending_zones(now):
+            return True
         if self._recover_due(zid, now):
             return True
         if self._import_due(zone, now):
@@ -742,6 +801,11 @@ class Tickets:
 
     def _maintain(self, zone, api, now):
         zid = zone["id"]
+        if not self.demo and zid in self._pending_zones(now):
+            try:
+                self.push_pending(zone, api, now)  # en premier : ces tickets sont peut-être déjà vendus
+            except Exception as e:
+                self.store.add_event(now, zid, "offline", f"Lots en attente : envoi au routeur impossible : {e}")
         last = self._synced.get(zid)
         # après un redémarrage : 3 routeurs au plus par minute (sinon tous en même temps chargent le serveur)
         recent = [t for t in self._sync_times if now - t < 60]

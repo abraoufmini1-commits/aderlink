@@ -382,14 +382,24 @@
     var btn = $("createBtn");
     btn.disabled = true; btn.textContent = "Envoi au routeur… (" + n + " tickets)";
     hideNotice("createNotice");
-    api("/api/batches", { forfait_id: S.forfait.id, pos_id: S.pv ? S.pv.id : null, count: n, code_length: len, password_mode: $("pwMode").value, note: $("note").value,
-      roaming: !!S.roam })
+    var body = { forfait_id: S.forfait.id, pos_id: S.pv ? S.pv.id : null, count: n, code_length: len, password_mode: $("pwMode").value, note: $("note").value,
+      roaming: !!S.roam };
+    api("/api/batches", body)
+      .catch(function (err) {
+        // routeur hors ligne : on propose de créer le lot maintenant, envoyé au routeur dès son retour
+        if (!/^Routeur hors ligne/.test(err.message || "")) throw err;
+        if (!window.confirm(zoneObj().name + " est hors ligne.\n\nCréer le lot maintenant et l'envoyer au routeur dès son retour ?\n" +
+                            "(Vous pouvez l'imprimer tout de suite ; les tickets marcheront quand le routeur sera revenu.)")) throw err;
+        body.queue_if_offline = true;
+        return api("/api/batches", body);
+      })
       .then(function (d) {
         S.result = d;
         $("doneTitle").textContent = "Lot n° " + (d.number || d.id) + " généré";
         $("doneSub").innerHTML = "<strong>" + nf.format(d.created) + " ticket" + (d.created > 1 ? "s" : "") + " « " + esc(S.forfait.name) + " »</strong> ajouté" +
           (d.created > 1 ? "s" : "") + (d.roaming ? " · <span class='ro-badge'>ADER Roaming</span> valables sur tout le réseau « " + esc((zoneObj().roaming || {}).name) + " »" : " sur " + esc(zoneObj().name)) + " · valeur " + nf.format(d.created * S.forfait.price) + " F CFA" +
-          (d.error ? "<br><span class='err-text'>Arrêt après une erreur du routeur : " + esc(d.error) + "</span>" : "");
+          (d.error ? "<br><span class='err-text'>Arrêt après une erreur du routeur : " + esc(d.error) + "</span>" : "") +
+          (d.pending ? "<br><span class='pending-text'>⏳ Routeur hors ligne : le lot lui sera envoyé tout seul dès son retour. Vous pouvez déjà l'imprimer.</span>" : "");
         $("donePrint").href = "/imprimer?lot=" + d.id;
         $("note").value = "";
         loadForfaits();

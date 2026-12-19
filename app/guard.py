@@ -302,7 +302,9 @@ class Guard:
         rows = self.store.read("SELECT ts, zone_id, kind, message FROM events WHERE ts > ? ORDER BY ts", (self.last_event,))
         for ts, zid, kind, msg in rows:
             self.last_event = max(self.last_event, ts)
-            if kind == "offline" and "Ticket" not in (msg or ""):
+            # routeur vraiment hors ligne (relevé) — pas les erreurs d'entretien enregistrées aussi en « offline »
+            # (anciens tickets, rattrapage des ventes, lots en attente…) : elles donnaient de fausses alertes
+            if kind == "offline" and (msg or "").endswith((" hors ligne", " injoignable au démarrage")):
                 self.pending.setdefault(zid, ts)
             elif kind == "online":
                 self.pending.pop(zid, None)
